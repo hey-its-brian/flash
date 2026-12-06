@@ -1,0 +1,80 @@
+{
+  "hardware": {
+    "tab5": {
+      "name": "M5Stack Tab5",
+      "detail": "ESP32-P4, 5 inch 1280x720, with the Tab5 Keyboard",
+      "chipFamily": "ESP32-P4",
+      "port": "Shows up as a USB JTAG/serial device.",
+      "help": "No port? Hold the Tab5's boot button while plugging it in, then try again."
+    },
+    "cores3": {
+      "name": "M5Stack CoreS3 Lite",
+      "detail": "ESP32-S3, 2 inch 320x240, on a Faces Bottom3 with the Faces Keyboard3",
+      "chipFamily": "ESP32-S3",
+      "port": "Shows up as a USB JTAG/serial device.",
+      "help": "No port? Hold the reset button for about two seconds until the green light comes on, then try again."
+    },
+    "stamp-c5": {
+      "name": "M5Stamp C5",
+      "detail": "ESP32-C5 with a CC1101, an nRF24L01+ and a GPS",
+      "chipFamily": "ESP32-C5",
+      "port": "Shows up as a USB JTAG/serial device.",
+      "help": "No port? Hold the button on G28 while plugging it in, then try again."
+    },
+    "cyd28": {
+      "name": "CYD 2.8\"",
+      "detail": "ESP32-2432S028R Cheap Yellow Display, 320x240, USB-C",
+      "chipFamily": "ESP32",
+      "port": "Shows up as a CH340 serial device.",
+      "help": "No port? Hold BOOT while plugging it in, then try again."
+    }
+  },
+  "firmware": [
+    {
+      "id": "deck-os",
+      "name": "DECK//OS",
+      "tagline": "Cyberdeck firmware: notes, terminal, files, calculator, weather and wireless tools.",
+      "source": "https://github.com/hey-its-brian/tab5-cyberdeck",
+      "builds": [
+        {
+          "hardware": "tab5",
+          "manifest": "https://hey-its-brian.github.io/tab5-cyberdeck/manifest.json",
+          "note": "Installing resets settings (Wi-Fi, theme, timezone). Notes and files on the SD card are not touched. After this, updates arrive over Wi-Fi."
+        }
+      ]
+    },
+    {
+      "id": "core-os",
+      "name": "Core//OS",
+      "tagline": "The DECK//OS port for a pocket deck: the same modules and look on a 2 inch screen.",
+      "source": "https://github.com/hey-its-brian/Core-OS",
+      "builds": [
+        {
+          "hardware": "cores3",
+          "release": { "repo": "hey-its-brian/Core-OS", "asset": "core-os-*-full.bin" },
+          "note": "Installing erases the whole flash on the board. After this, updates arrive over Wi-Fi."
+        }
+      ]
+    },
+    {
+      "id": "rf-sentinel",
+      "name": "RF Sentinel",
+      "tagline": "Receive-only RF and GNSS monitor. Flash the radio node and the host display, then wire them together.",
+      "source": "https://github.com/hey-its-brian/rf-sentinel",
+      "builds": [
+        {
+          "hardware": "stamp-c5",
+          "role": "Radio node",
+          "manifest": "https://hey-its-brian.github.io/rf-sentinel/manifest-node.json",
+          "note": "The radios. Installing erases the whole flash on the board. Nothing in this firmware transmits."
+        },
+        {
+          "hardware": "cyd28",
+          "role": "Host display",
+          "manifest": "https://hey-its-brian.github.io/rf-sentinel/manifest-cyd.json",
+          "note": "The screen. Draws what the node hears and adds its own Wi-Fi and BLE view. Installing erases the whole flash on the board."
+        }
+      ]
+    }
+  ]
+}

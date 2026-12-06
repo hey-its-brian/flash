@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Firmware Installer</title>
+<meta name="description" content="Pick a firmware, pick a board, and install it from your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<!-- ESP Web Tools, copied from npm into the site by the deploy workflow (no CDN at runtime). -->
+<script type="module" src="ewt/install-button.js"></script>
+<style>
+:root {
+  --bg: #07070d; --panel: #0d0f1c; --panel-hi: #171a30; --line: #2a3050;
+  --text: #d8e1f0; --dim: #7a84a3; --accent: #00f0ff; --accent2: #ff2a6d;
+  --warn: #f3e600; --ok: #39ff14;
+  --mono: "Share Tech Mono", "SF Mono", Menlo, Consolas, monospace;
+  --disp: "Orbitron", var(--mono);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background-color: var(--bg);
+  background-image: linear-gradient(#16182a 1px, transparent 1px), linear-gradient(90deg, #16182a 1px, transparent 1px);
+  background-size: 40px 40px;
+  color: var(--text);
+  font: 17px/1.6 var(--mono);
+}
+.wrap { max-width: 980px; margin: 0 auto; padding: 32px 16px 64px; }
+header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap;
+         border-bottom: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); padding-bottom: 14px; }
+.brand { font: 700 clamp(21px, 5.8vw, 40px)/1 var(--disp); letter-spacing: 2px; }
+.brand b { color: var(--accent); font-weight: 700; }
+.sub { color: var(--dim); }
+.panel {
+  background: var(--panel); position: relative; padding: 24px; margin-top: 24px;
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.panel::before { content: ""; position: absolute; left: 26px; top: 0; width: 64px; height: 3px; background: var(--accent2); }
+h2 { font: 500 18px/1.2 var(--disp); color: var(--accent); letter-spacing: 1px; margin: 0 0 14px; }
+h2::before { content: "// "; }
+h2 small { color: var(--dim); font: 14px/1 var(--mono); letter-spacing: 0; margin-left: 8px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 0 24px; }
+
+/* The two pickers */
+.opts { display: grid; gap: 10px; }
+.opt {
+  display: block; width: 100%; text-align: left; cursor: pointer;
+  font: inherit; color: var(--text); background: var(--panel-hi);
+  border: 1px solid var(--line); border-left: 4px solid var(--line); padding: 12px 14px;
+}
+.opt:hover { border-color: var(--dim); }
+.opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.opt .name { font: 500 17px/1.3 var(--disp); letter-spacing: 1px; }
+.opt .detail { color: var(--dim); font-size: 14px; line-height: 1.45; margin-top: 4px; }
+.opt .tag { color: var(--accent2); font-size: 13px; margin-left: 8px; letter-spacing: 1px; }
+.opt[aria-pressed="true"] { border-color: var(--accent); border-left-color: var(--accent); background: #10233a; }
+.opt[aria-pressed="true"] .name { color: var(--accent); }
+.opt.off { opacity: .42; }
+.opt.off:hover, .opt.off:focus-visible { opacity: .8; }
+
+/* The install panel */
+.pick { font: 500 20px/1.4 var(--disp); letter-spacing: 1px; }
+.pick b { color: var(--accent); font-weight: 500; }
+.meta { color: var(--accent2); margin-top: 2px; min-height: 1.6em; }
+.install { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; margin-top: 16px; }
+esp-web-install-button button[slot="activate"] {
+  font: 700 20px/1 var(--disp); letter-spacing: 2px; color: var(--bg); background: var(--accent);
+  border: 0; padding: 18px 34px; cursor: pointer;
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+}
+esp-web-install-button button[slot="activate"]:hover { background: #6bf7ff; }
+.unsupported, .not-allowed, .warn { color: var(--warn); }
+.note { color: var(--dim); font-size: 15px; }
+.hint { color: var(--dim); }
+[hidden] { display: none !important; }
+ol, ul { margin: 0; padding-left: 22px; }
+li { margin: 6px 0; }
+a { color: var(--accent); }
+footer { margin-top: 32px; color: var(--dim); font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">FIRMWARE<b>//FLASH</b></div>
+    <div class="sub">PICK A FIRMWARE, PICK A BOARD, INSTALL FROM THE BROWSER</div>
+  </header>
+
+  <div class="grid">
+    <div class="panel">
+      <h2 id="fw-h">FIRMWARE</h2>
+      <div class="opts" id="fw-list" role="group" aria-labelledby="fw-h"></div>
+    </div>
+    <div class="panel">
+      <h2 id="hw-h">HARDWARE</h2>
+      <div class="opts" id="hw-list" role="group" aria-labelledby="hw-h"></div>
+    </div>
+  </div>
+
+  <div class="panel" aria-live="polite">
+    <h2>INSTALL</h2>
+    <p class="hint" id="hint">Choose a firmware and a board above. Picking one narrows the other.</p>
+    <div id="ready" hidden>
+      <div class="pick"><b id="pick-fw"></b> on <span id="pick-hw"></span></div>
+      <div class="meta" id="meta"></div>
+      <div class="install">
+        <esp-web-install-button id="btn" hidden>
+          <button slot="activate">INSTALL</button>
+          <span slot="unsupported" class="unsupported">This browser can't talk to USB devices. Use Chrome or Edge on a desktop computer.</span>
+          <span slot="not-allowed" class="not-allowed">Open this page over HTTPS to install.</span>
+        </esp-web-install-button>
+        <div class="note">Chrome or Edge on a desktop computer. Takes about a minute.</div>
+      </div>
+      <p class="warn" id="note"></p>
+      <p class="note" id="help"></p>
+      <p class="note"><a id="src" href="#">Source on GitHub</a> · <a id="rel" href="#">Releases and notes</a></p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>STEPS</h2>
+    <ol>
+      <li>Connect the board to this computer with a USB-C <b>data</b> cable.</li>
+      <li>Choose the firmware and the board above, then click <b>INSTALL</b> and pick the board's port.</li>
+      <li>Confirm, and wait for the progress to finish. The board restarts into the new firmware.</li>
+    </ol>
+    <p class="note">The installer checks the chip before it writes anything, so a firmware built for a different chip is refused.</p>
+  </div>
+
+  <footer>
+    Installer powered by <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a>
+  </footer>
+</div>
+
+<script>
+// The page is driven by catalog.json: a list of firmware, each with the boards it
+// has a build for, and each build pointing at an ESP Web Tools manifest.
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text) n.textContent = text;
+  return n;
+};
+
+let cat = null;
+const sel = { fw: null, hw: null };
+let loadSeq = 0;
+
+const firmware = (id) => cat.firmware.find((f) => f.id === id);
+const buildsFor = (fwId) => (firmware(fwId) ? firmware(fwId).builds : []);
+const buildFor = (fwId, hwId) => buildsFor(fwId).find((b) => b.hardware === hwId);
+const boardsFor = (fwId) => buildsFor(fwId).map((b) => b.hardware);
+const firmwareFor = (hwId) => cat.firmware.filter((f) => buildFor(f.id, hwId)).map((f) => f.id);
+
+function pick(kind, id) {
+  const other = kind === "fw" ? "hw" : "fw";
+  sel[kind] = sel[kind] === id ? null : id;          // a second click clears it
+  if (sel[kind]) {
+    const fits = kind === "fw" ? boardsFor(id) : firmwareFor(id);
+    if (sel[other] && !fits.includes(sel[other])) sel[other] = null;
+    if (!sel[other] && fits.length === 1) sel[other] = fits[0];   // only one choice: take it
+  }
+  render();
+}
+
+function option(kind, id, name, detail) {
+  const b = el("button", "opt");
+  b.type = "button";
+  b.dataset.kind = kind;
+  b.dataset.id = id;
+  const n = el("div", "name", name);
+  n.appendChild(el("span", "tag"));
+  b.appendChild(n);
+  b.appendChild(el("div", "detail", detail));
+  b.addEventListener("click", () => pick(kind, id));
+  return b;
+}
+
+function render() {
+  for (const b of document.querySelectorAll(".opt")) {
+    const { kind, id } = b.dataset;
+    const fits = kind === "fw"
+      ? (!sel.hw || !!buildFor(id, sel.hw))
+      : (!sel.fw || !!buildFor(sel.fw, id));
+    b.setAttribute("aria-pressed", String(sel[kind] === id));
+    b.classList.toggle("off", !fits);
+    // On a board, show the part it plays for the chosen firmware (node, host...).
+    const build = kind === "hw" && sel.fw ? buildFor(sel.fw, id) : null;
+    b.querySelector(".tag").textContent = build && build.role ? build.role.toUpperCase() : "";
+  }
+
+  const build = sel.fw && sel.hw ? buildFor(sel.fw, sel.hw) : null;
+  $("hint").hidden = !!build;
+  $("ready").hidden = !build;
+  $("hint").textContent = sel.fw ? "Now choose the board."
+    : sel.hw ? "Now choose the firmware."
+    : "Choose a firmware and a board above. Picking one narrows the other.";
+  history.replaceState(null, "", build ? `#${sel.fw}/${sel.hw}` : location.pathname + location.search);
+  if (build) showBuild(firmware(sel.fw), cat.hardware[sel.hw], build);
+}
+
+async function showBuild(fw, hw, build) {
+  const seq = ++loadSeq;
+  const url = new URL(build.manifest, location.href).toString();
+  $("pick-fw").textContent = fw.name + (build.role ? " " + build.role.toLowerCase() : "");
+  $("pick-hw").textContent = hw.name;
+  $("meta").textContent = "Checking the latest version...";
+  $("note").textContent = build.note || "";
+  $("help").textContent = [hw.port, hw.help].filter(Boolean).join(" ");
+  $("src").href = fw.source;
+  $("rel").href = fw.source + "/releases";
+  $("btn").hidden = true;
+
+  try {
+    const r = await fetch(url, { cache: "no-cache" });
+    if (!r.ok) throw new Error(r.status);
+    const m = await r.json();
+    if (seq !== loadSeq) return;                      // a newer choice was made meanwhile
+    const chips = (m.builds || []).map((b) => b.chipFamily);
+    if (!chips.includes(hw.chipFamily)) {
+      $("meta").textContent = `This build is for ${chips.join(", ") || "an unknown chip"}, not the ${hw.chipFamily} on this board.`;
+      return;
+    }
+    $("meta").textContent = `v${m.version} · ${hw.chipFamily}`;
+    $("btn").setAttribute("manifest", url);
+    $("btn").hidden = false;
+  } catch (e) {
+    if (seq !== loadSeq) return;
+    $("meta").textContent = "Could not load this firmware right now. Try again in a moment.";
+  }
+}
+
+// A link like #rf-sentinel/cyd28 opens with that pair chosen.
+function fromHash() {
+  const [fw, hw] = decodeURIComponent(location.hash.slice(1)).split("/");
+  if (!fw) return render();
+  sel.fw = firmware(fw) ? fw : null;
+  sel.hw = sel.fw && buildFor(sel.fw, hw) ? hw : null;
+  if (sel.fw && !sel.hw && boardsFor(sel.fw).length === 1) sel.hw = boardsFor(sel.fw)[0];
+  render();
+}
+
+fetch("catalog.json", { cache: "no-cache" }).then((r) => r.json()).then((c) => {
+  cat = c;
+  for (const f of cat.firmware) $("fw-list").appendChild(option("fw", f.id, f.name, f.tagline));
+  const used = new Set(cat.firmware.flatMap((f) => f.builds.map((b) => b.hardware)));
+  for (const [id, h] of Object.entries(cat.hardware)) {
+    if (used.has(id)) $("hw-list").appendChild(option("hw", id, h.name, h.detail));
+  }
+  fromHash();
+  window.addEventListener("hashchange", fromHash);
+}).catch(() => {
+  $("hint").textContent = "Could not load the firmware list. Reload the page to try again.";
+});
+</script>
+</body>
+</html>

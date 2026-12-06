@@ -1,0 +1,62 @@
+# Builds the flasher site and deploys it to GitHub Pages.
+#
+# Runs when the catalog or page changes, once a day (to pick up new releases of
+# the firmware this site hosts itself), and by hand from the Actions tab.
+name: Flasher site
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  ESP_WEB_TOOLS_VERSION: "10.4.0"
+  # npm's published integrity for that version; the bundle is refused if it differs.
+  ESP_WEB_TOOLS_INTEGRITY: "sha512-3pwkeFFm5Fj7UQo8SJNYK5RXrtNCpq6X9QoI6bMT4GBZWgrJqjn0YvM9ihG74BtMoSFYXfmDtkehuxe50PTMPQ=="
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # Actions are pinned to commit SHAs (tags can be moved); the comment is the tag.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Fetch ESP Web Tools
+        run: |
+          npm pack "esp-web-tools@${ESP_WEB_TOOLS_VERSION}" --silent
+          got="sha512-$(openssl dgst -sha512 -binary "esp-web-tools-${ESP_WEB_TOOLS_VERSION}.tgz" | base64 -w0)"
+          if [ "$got" != "$ESP_WEB_TOOLS_INTEGRITY" ]; then echo "esp-web-tools integrity mismatch: $got"; exit 1; fi
+          tar xzf "esp-web-tools-${ESP_WEB_TOOLS_VERSION}.tgz"
+
+      - name: Assemble the site
+        env:
+          # The workflow token can read releases of public repositories. To host
+          # firmware from a private one, store a token that can read its releases
+          # as the FLASH_RELEASES_TOKEN secret.
+          GH_TOKEN: ${{ secrets.FLASH_RELEASES_TOKEN || github.token }}
+        run: |
+          python3 tools/build_site.py _site --ewt package/dist/web
+          ls -R _site | head -60
+
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
